@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,10 +31,19 @@ import java.util.Map;
                    org.springframework.web.bind.annotation.RequestMethod.OPTIONS})
 public class OrderController {
     private final JdbcTemplate jdbc;
+    private final String deliveryAreas;
+    private final String deliveryPinCodes;
+    private final BigDecimal configuredDeliveryFee;
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    public OrderController(JdbcTemplate jdbc) {
+    public OrderController(JdbcTemplate jdbc,
+            @Value(\"${DELIVERY_AREAS:KR Puram}\") String deliveryAreas,
+            @Value(\"${DELIVERY_PIN_CODES:}\") String deliveryPinCodes,
+            @Value(\"${DELIVERY_FEE:0.00}\") BigDecimal configuredDeliveryFee) {
         this.jdbc = jdbc;
+        this.deliveryAreas = deliveryAreas;
+        this.deliveryPinCodes = deliveryPinCodes;
+        this.configuredDeliveryFee = configuredDeliveryFee;
     }
 
     public record OrderLine(@jakarta.validation.constraints.NotNull @Min(1) Long productId,
@@ -57,6 +67,26 @@ public class OrderController {
     @PostMapping
     @Transactional
     public CheckoutResponse create(@Valid @RequestBody CheckoutRequest request) {
+        boolean areaAllowed = java.util.Arrays.stream(deliveryAreas.split(","))
+                .map(String::trim).filter(value -> !value.isEmpty())
+                .anyMatch(value -> value.equalsIgnoreCase(request.area().trim()));
+        if (!areaAllowed) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Delivery is currently available only in: " + deliveryAreas + ".");
+        }
+        if (!request.city().trim().equalsIgnoreCase("Bengaluru")
+                && !request.city().trim().equalsIgnoreCase("Bangalore")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Delivery is currently available only in Bengaluru.");
+        }
+        if (!deliveryPinCodes.isBlank()) {
+            boolean pinAllowed = java.util.Arrays.stream(deliveryPinCodes.split(","))
+                    .map(String::trim).anyMatch(pin -> pin.equals(request.postalCode().trim()));
+            if (!pinAllowed) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "This PIN code is not serviceable yet. Delivery is currently limited to KR Puram.");
+            }
+        }
         String phone = request.phone().trim();
         Long customerId;
         List<Map<String, Object>> existing = jdbc.queryForList(
@@ -112,7 +142,7 @@ public class OrderController {
                     (String) row.get("name"), (String) row.get("unit"), price, line.quantity()));
         }
 
-        BigDecimal deliveryFee = BigDecimal.ZERO;
+        if (configuredDeliveryFee.signum() < 0) {\n            throw new IllegalStateException(\"DELIVERY_FEE cannot be negative\");\n        }\n        BigDecimal deliveryFee = configuredDeliveryFee;
         BigDecimal total = subtotal.add(deliveryFee);
         String orderNumber = newOrderNumber();
         jdbc.update("""
