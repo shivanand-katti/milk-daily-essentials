@@ -37,9 +37,9 @@ public class OrderController {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public OrderController(JdbcTemplate jdbc,
-            @Value(\"${DELIVERY_AREAS:KR Puram}\") String deliveryAreas,
-            @Value(\"${DELIVERY_PIN_CODES:}\") String deliveryPinCodes,
-            @Value(\"${DELIVERY_FEE:0.00}\") BigDecimal configuredDeliveryFee) {
+            @Value("${DELIVERY_AREAS:KR Puram}") String deliveryAreas,
+            @Value("${DELIVERY_PIN_CODES:}") String deliveryPinCodes,
+            @Value("${DELIVERY_FEE:0.00}") BigDecimal configuredDeliveryFee) {
         this.jdbc = jdbc;
         this.deliveryAreas = deliveryAreas;
         this.deliveryPinCodes = deliveryPinCodes;
@@ -142,7 +142,7 @@ public class OrderController {
                     (String) row.get("name"), (String) row.get("unit"), price, line.quantity()));
         }
 
-        if (configuredDeliveryFee.signum() < 0) {\n            throw new IllegalStateException(\"DELIVERY_FEE cannot be negative\");\n        }\n        BigDecimal deliveryFee = configuredDeliveryFee;
+        if (configuredDeliveryFee.signum() < 0) {\n            throw new IllegalStateException("DELIVERY_FEE cannot be negative");\n        }\n        BigDecimal deliveryFee = configuredDeliveryFee;
         BigDecimal total = subtotal.add(deliveryFee);
         String orderNumber = newOrderNumber();
         jdbc.update("""
