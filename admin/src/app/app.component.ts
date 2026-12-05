@@ -38,10 +38,10 @@ const emptyForm = (): ProductForm => ({
 
       <main class="main">
         <header class="topbar">
-          <div><div class="eyebrow">INVENTORY / CATALOG</div><h1>Products</h1></div>
+          <div><div class="eyebrow">STORE OPERATIONS</div><h1>{{ activeTab === 'orders' ? 'Orders' : 'Products' }}</h1></div>
           <div class="top-actions"><button class="button outline" type="button" (click)="activeTab = 'products'">Products</button><button class="button outline" type="button" (click)="openOrders()">Orders ({{ orders.length }})</button>
             <span class="live-chip"><span class="status-dot"></span> API connected when loaded</span>
-            <button class="button primary" (click)="startCreate()">＋ Add product</button>
+            <button *ngIf="activeTab === 'products'" class="button primary" (click)="startCreate()">＋ Add product</button>
           </div>
         </header>
 
