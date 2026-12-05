@@ -45,7 +45,7 @@ The backend must be deployed and its public catalog endpoint must be reachable. 
 
 ## Angular admin portal
 
-The Angular app supports viewing, searching, creating, editing, and deleting catalog products.
+The Angular app supports viewing, searching, creating, editing, and deleting catalog products, plus viewing customer orders, inspecting line items and delivery instructions, and updating order status.
 
 ### Run locally (Windows PowerShell)
 
@@ -68,16 +68,30 @@ Protected endpoints:
 - `POST /api/v1/admin/products`
 - `PUT /api/v1/admin/products/{id}`
 - `DELETE /api/v1/admin/products/{id}`
+- `GET /api/v1/admin/orders` (latest 250 orders)
+- `GET /api/v1/admin/orders/{id}/items`
+- `PATCH /api/v1/admin/orders/{id}/status`
 
-The customer catalog endpoint `GET /api/v1/products` is public and returns available products only. Never put database credentials or OpenRouter API keys in browser/mobile code or commit secrets to GitHub.
+The customer catalog endpoint `GET /api/v1/products` is public and returns available products only. Admin order endpoints are protected by the same ADMIN role and must never be exposed publicly. Never put database credentials or OpenRouter API keys in browser/mobile code or commit secrets to GitHub.
 
 ## Current milestones
 
 1. Database schema and Spring Boot health/catalog APIs.
 2. Angular product administration.
 3. Customer-facing product browsing storefront.
-4. Customer cart, checkout, orders, and delivery scheduling.
+4. Customer cart, checkout, order processing, and KR Puram delivery-zone enforcement.
 5. React Native customer app and optional backend AI assistance.
+
+## Initial launch configuration
+
+The initial catalog is focused on milk and dairy products. Migration `V3__milk_dairy_launch_catalog.sql` hides the non-dairy starter products without deleting them, so they can be enabled later. The initial delivery locality is `KR Puram`, Bengaluru. Checkout accepts only that configured area and Bengaluru/Bangalore city names.
+
+Backend environment variables:
+- `DELIVERY_AREAS`: comma-separated exact locality names; defaults to `KR Puram`.
+- `DELIVERY_PIN_CODES`: optional comma-separated PIN codes. Leave unset until the exact KR Puram service PINs are confirmed; when set, checkout requires a match.
+- `DELIVERY_FEE`: delivery charge in INR; defaults to `0.00` until the business sets a fee.
+
+Checkout currently records orders as `PENDING`. Online payment is not configured; customers are not charged online. Review sample product prices and stock in the admin portal before accepting live orders.
 
 ## Security principles
 
