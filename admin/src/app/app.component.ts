@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ProductApiService } from './product-api.service';
+import { OrderApiService, AdminOrder, AdminOrderItem } from './order-api.service';
 import { Product, ProductPayload } from './product.model';
 
 type ProductForm = {
@@ -63,6 +64,14 @@ const emptyForm = (): ProductForm => ({
 
         <div *ngIf="message" class="notice" [class.error]="isError">{{ message }}</div>
 
+        <section *ngIf="activeTab === 'orders'" class="catalog card">
+          <div class="catalog-heading"><div><h3>Customer orders</h3><p>Latest orders · KR Puram launch</p></div><button class="button outline" (click)="loadOrders()">Refresh</button></div>
+          <div class="table-wrap"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>ADDRESS</th><th>TOTAL</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody>
+          <ng-container *ngFor="let order of orders"><tr><td><strong>{{ order.order_number }}</strong><small>{{ order.placed_at | date:'medium' }}</small><button class="button outline" (click)="toggleOrder(order)">View items</button></td><td>{{ order.customer_name }}<small>{{ order.customer_phone }}</small></td><td>{{ order.address_line1 }}<small>{{ order.area }}, {{ order.city }} - {{ order.postal_code }}</small></td><td>{{ order.total_amount | currency:'INR' }}</td><td>{{ order.status }}</td><td><select [ngModel]="order.status" (ngModelChange)="changeOrderStatus(order, $event)" [name]="'status-' + order.id"><option *ngFor="let status of orderStatuses" [value]="status">{{ status }}</option></select></td></tr>
+          <tr *ngIf="expandedOrderId === order.id"><td colspan="6"><p *ngFor="let item of orderItems">{{ item.product_name }} × {{ item.quantity }} {{ item.unit }} — {{ item.line_total | currency:'INR' }}</p><p>{{ order.delivery_instructions }}</p></td></tr></ng-container>
+          <tr *ngIf="orders.length === 0"><td colspan="6" class="empty">No orders received yet.</td></tr></tbody></table></div>
+        </section>
+        <ng-container *ngIf="activeTab === 'products'">
         <section class="stats">
           <div class="stat card"><div class="stat-label">TOTAL PRODUCTS</div><div class="stat-value">{{ products.length }}</div><div class="stat-foot">In your catalog</div></div>
           <div class="stat card"><div class="stat-label">AVAILABLE</div><div class="stat-value">{{ availableCount }}</div><div class="stat-foot">Visible to customers</div></div>
@@ -91,7 +100,8 @@ const emptyForm = (): ProductForm => ({
           </div>
           <div class="table-footer"><span>Showing {{ filteredProducts.length }} of {{ products.length }} products</span><span>Prices shown in INR · Sample prices should be reviewed</span></div>
         </section>
-        <footer>Fresh Milk Admin <span>·</span> Product data is managed by your Spring Boot API.</footer>
+        </ng-container>
+        <footer>Fresh Milk Admin <span>·</span> Product and order data is managed by your Spring Boot API.</footer>
       </main>
     </div>
 
@@ -118,6 +128,12 @@ const emptyForm = (): ProductForm => ({
 })
 export class AppComponent {
   private readonly api = inject(ProductApiService);
+  private readonly orderApi = inject(OrderApiService);
+  activeTab: 'products' | 'orders' = 'products';
+  orders: AdminOrder[] = [];
+  orderItems: AdminOrderItem[] = [];
+  expandedOrderId: number | null = null;
+  orderStatuses = ['PENDING', 'CONFIRMED', 'PACKING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
   adminUsername = '';
   adminPassword = '';
   authenticated = false;
@@ -141,7 +157,11 @@ export class AppComponent {
   get lowStockCount(): number { return this.products.filter(p => p.stockQuantity !== null && p.stockQuantity <= 10).length; }
   get catalogValue(): number { return this.products.reduce((sum, p) => sum + p.price * (p.stockQuantity ?? 0), 0); }
 
-  connect(): void { if (this.adminUsername.trim() && this.adminPassword) this.loadProducts(); }
+  connect(): void { if (this.adminUsername.trim() && this.adminPassword) { this.loadProducts(); this.loadOrders(); } }
+  openOrders(): void { this.activeTab = 'orders'; this.loadOrders(); }
+  loadOrders(): void { if (!this.adminUsername.trim() || !this.adminPassword) return; this.orderApi.list(this.adminUsername.trim(), this.adminPassword).subscribe({ next: rows => { this.orders = rows; this.authenticated = true; }, error: error => this.reportError(error, 'Could not load orders.') }); }
+  toggleOrder(order: AdminOrder): void { if (this.expandedOrderId === order.id) { this.expandedOrderId = null; this.orderItems = []; return; } this.expandedOrderId = order.id; this.orderApi.items(this.adminUsername.trim(), this.adminPassword, order.id).subscribe({ next: rows => this.orderItems = rows, error: error => this.reportError(error, 'Could not load order items.') }); }
+  changeOrderStatus(order: AdminOrder, status: string): void { this.orderApi.updateStatus(this.adminUsername.trim(), this.adminPassword, order.id, status).subscribe({ next: () => { order.status = status; this.message = 'Order ' + order.order_number + ' updated.'; this.isError = false; }, error: error => this.reportError(error, 'Could not update order status.') }); }
   logout(): void { this.adminPassword = ''; this.authenticated = false; this.products = []; this.message = 'Signed out.'; this.isError = false; }
   loadProducts(): void {
     this.loading = true; this.message = ''; this.isError = false;
