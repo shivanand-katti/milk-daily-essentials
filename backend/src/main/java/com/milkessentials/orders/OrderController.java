@@ -142,7 +142,10 @@ public class OrderController {
                     (String) row.get("name"), (String) row.get("unit"), price, line.quantity()));
         }
 
-        if (configuredDeliveryFee.signum() < 0) {\n            throw new IllegalStateException("DELIVERY_FEE cannot be negative");\n        }\n        BigDecimal deliveryFee = configuredDeliveryFee;
+        if (configuredDeliveryFee.signum() < 0) {
+            throw new IllegalStateException("DELIVERY_FEE cannot be negative");
+        }
+        BigDecimal deliveryFee = configuredDeliveryFee;
         BigDecimal total = subtotal.add(deliveryFee);
         String orderNumber = newOrderNumber();
         jdbc.update("""
